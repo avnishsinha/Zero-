@@ -2,8 +2,8 @@
 Use Node 22.16.0 and pnpm 8.15.9. From this directory:
 ```sh
 pnpm install --frozen-lockfile --ignore-scripts
-pnpm test --runInBand
-pnpm build
+pnpm run test --runInBand
+pnpm run build
 ```
 The existing pnpm lock is authoritative. Install scripts are temporarily disabled because the legacy node-sass package is incompatible with Node 22; the webpack build no longer uses Sass. Remove obsolete packages and regenerate the lock in a network-enabled environment before release. The old OpenAI SDK is no longer used by the agent, but remains in the lock and manifest until that cleanup.
 
