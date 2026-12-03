@@ -32,6 +32,8 @@ function generateSimplifiedDom(
   if (!(element instanceof HTMLElement || element instanceof SVGElement))
     return null;
 
+  if (['SCRIPT', 'STYLE', 'NOSCRIPT', 'IFRAME', 'OBJECT', 'EMBED'].includes(element.tagName.toUpperCase())) return null;
+  if (element.tagName === 'INPUT' && /^(password|hidden)$/i.test(element.getAttribute('type') || '')) return null;
   const isVisible = element.getAttribute('data-visible') === 'true';
   if (!isVisible) return null;
 

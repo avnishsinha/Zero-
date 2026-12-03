@@ -1,13 +1,11 @@
-import { HStack, Spacer, Textarea, useToast } from '@chakra-ui/react';
-import React, { useCallback, useEffect, useState } from 'react';
+import { HStack, Spacer, Textarea, Input, Text, useToast } from '@chakra-ui/react';
+import React, { useCallback, useState } from 'react';
 import { debugMode } from '../constants';
 import { useAppState } from '../state/store';
 import RunTaskButton from './RunTaskButton';
 import TaskHistory from './TaskHistory';
 import TaskStatus from './TaskStatus';
-import MicRecorder from 'mic-recorder-to-mp3';
 
-const Mp3Recorder = new MicRecorder({ bitRate: 128 });
 
 const TaskUI = () => {
   const state = useAppState((state) => ({
@@ -18,23 +16,7 @@ const TaskUI = () => {
     setInstructions: state.ui.actions.setInstructions,
   }));
 
-  const [isRecording, setIsRecording] = useState(false);
-  const [blobURL, setBlobURL] = useState('');
-  const [isBlocked, setIsBlocked] = useState(false);
-
-  useEffect(() => {
-    navigator.mediaDevices
-      .getUserMedia({ audio: true })
-      .then(() => {
-        console.log('Permission Granted');
-        setIsBlocked(false);
-      })
-      .catch(() => {
-        console.log('Permission Denied');
-        setIsBlocked(true);
-      });
-  }, []);
-
+  const [expectedText, setExpectedText] = useState('');
   const taskInProgress = state.taskStatus === 'running';
 
   const toast = useToast();
@@ -53,7 +35,7 @@ const TaskUI = () => {
   );
 
   const runTask = () => {
-    state.instructions && state.runTask(toastError);
+    state.instructions && state.runTask(toastError, message => window.confirm(message), expectedText);
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -63,68 +45,10 @@ const TaskUI = () => {
     }
   };
 
-  const toggleRecording = () => {
-    if (isBlocked) {
-      console.log('Permission Denied');
-      throw Error('Recording blocked');
-      return;
-    }
-
-    if (isRecording) {
-      stopRecording();
-    } else {
-      startRecording();
-    }
-  };
-
-  const startRecording = () => {
-    Mp3Recorder.start()
-      .then(() => {
-        setIsRecording(true);
-      })
-      .catch((e) => console.error(e));
-  };
-
-  const stopRecording = () => {
-    Mp3Recorder.stop()
-      .getMp3()
-      .then(([buffer, blob]: any) => {
-        const blobURL = URL.createObjectURL(blob);
-        setBlobURL(blobURL);
-        setIsRecording(false);
-
-        const formData = new FormData();
-        formData.append('audio', blob, 'audio.mp3');
-
-        fetch('http://localhost:5000/', {
-          method: 'POST',
-          body: formData,
-        })
-          .then((response) => response.json())
-          .then((data) => {
-            console.log('Success:', data);
-            if (data.transcript) {
-              state.setInstructions(data.transcript);
-              state.runTask((e: any) => {
-                console.error(e);
-              });
-            }
-          })
-          .catch((error) => {
-            console.error('Error:', error);
-          });
-      })
-      .catch((e: any) => console.error(e));
-  };
-
   return (
     <>
-      <HStack mb={2}>
-        <button onClick={toggleRecording}>
-          {isRecording ? 'Stop' : 'Record'}
-        </button>
-        <audio src={blobURL} controls="controls" />
-      </HStack>
+      <Text fontSize="xs">Page observations are sent to OpenAI. Each browser action requires approval. Voice is temporarily disabled.</Text>
+      <Input mb={2} placeholder="Optional expected completion text" value={expectedText} disabled={taskInProgress} onChange={e => setExpectedText(e.target.value)} />
       <Textarea
         autoFocus
         placeholder="Eg. Search for Google Calendar, open it, create a new task titled 'Finish essay'"

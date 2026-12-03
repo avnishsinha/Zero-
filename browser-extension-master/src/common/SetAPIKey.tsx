@@ -25,8 +25,8 @@ const ModelDropdown = () => {
         .
         <br />
         <br />
-        zer0 stores your API key locally and securely, and it is only used to
-        communicate with the OpenAI API.
+        zer0 keeps your API key in memory for this extension session. You may
+        need to enter it again when reopening the extension.
       </Text>
       <HStack w="full">
         <Input

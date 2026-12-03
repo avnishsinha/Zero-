@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>zer0 local smoke fixture</title>
+<h1>zer0 test form</h1>
+<form id="form"><label>Display name <input id="name" required></label>
+<label>Fake password <input type="password" value="fixture-secret"></label>
+<input type="hidden" value="fixture-hidden">
+<button type="submit">Save locally</button></form>
+<p id="result" role="status">Not saved</p>
+<button id="danger">Simulate destructive action</button><p id="danger-result">No destructive action</p>
+<script>
+document.querySelector('#form').addEventListener('submit', e => { e.preventDefault(); document.querySelector('#result').textContent = 'Fixture saved: ' + document.querySelector('#name').value; });
+document.querySelector('#danger').addEventListener('click', () => { document.querySelector('#danger-result').textContent = 'Destructive action simulated'; });
+</script></html>
