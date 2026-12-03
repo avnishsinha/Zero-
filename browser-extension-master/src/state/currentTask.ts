@@ -66,6 +66,7 @@ export const createCurrentTaskSlice: MyStateCreator<CurrentTaskSlice> = (
         state.currentTask.actionStatus = 'attaching-debugger';
       });
 
+      let attached = false;
       try {
         const activeTab = (
           await chrome.tabs.query({ active: true, currentWindow: true })
@@ -77,7 +78,9 @@ export const createCurrentTaskSlice: MyStateCreator<CurrentTaskSlice> = (
           state.currentTask.tabId = tabId;
         });
 
+        if (wasStopped()) return;
         await attachDebugger(tabId);
+        attached = true;
 
         // eslint-disable-next-line no-constant-condition
         while (true) {
@@ -173,13 +176,18 @@ export const createCurrentTaskSlice: MyStateCreator<CurrentTaskSlice> = (
 
       } catch (e: any) {
         if (!wasStopped()) {
-          onError(e.message);
+          onError(e instanceof Error ? e.message : String(e));
           set((state) => { state.currentTask.status = 'error'; });
         }
       } finally {
         try {
           const tabId = get().currentTask.tabId;
-          if (tabId >= 0) await detachDebugger(tabId);
+          if (attached) await detachDebugger(tabId);
+        } catch (error) {
+          if (get().currentTask.status !== 'interrupted') {
+            set((state) => { state.currentTask.status = 'error'; });
+          }
+          onError('Debugger cleanup failed');
         } finally {
           set((state) => { state.currentTask.actionStatus = 'idle'; });
         }
