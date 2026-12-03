@@ -44,7 +44,7 @@ export const useAppState = create<StoreType>()(
         const saved = persistedState as Partial<StoreType> | undefined;
         return merge(currentState, {
           ui: { instructions: saved?.ui?.instructions ?? null },
-          settings: { selectedModel: saved?.settings?.selectedModel ?? currentState.settings.selectedModel },
+          settings: { selectedModel: ['gpt-4.1-mini', 'gpt-4.1'].includes(saved?.settings?.selectedModel ?? '') ? saved!.settings!.selectedModel : currentState.settings.selectedModel },
         });
       },
       version: 1,
@@ -52,7 +52,7 @@ export const useAppState = create<StoreType>()(
         const saved = persistedState as Partial<StoreType>;
         return {
           ui: { instructions: saved?.ui?.instructions ?? null },
-          settings: { selectedModel: saved?.settings?.selectedModel ?? 'gpt-3.5-turbo' },
+          settings: { selectedModel: saved?.settings?.selectedModel ?? 'gpt-4.1-mini' },
         };
       },
     }
