@@ -10,3 +10,5 @@ The existing pnpm lock is authoritative. Install scripts are temporarily disable
 Load build/ as an unpacked extension in Chrome. Enter a session-only API key and test click, text entry, failure, cancellation and switching tabs on a local test page. Never use sensitive pages for smoke tests: page observations are sent to the model provider. The agent does not yet enforce approval gates or independently verify completion.
 
 CI runs install, Jest and webpack. Lint, TypeScript checking, live model calls and browser integration are not yet validated.
+
+Sprint 3: CI run 47181690877 passed all 19 existing tests after correcting pnpm argument forwarding; webpack then failed on a stray brace, fixed in 74079a8. Seven additional mocked task lifecycle cases were added. Removed the alternate Yarn lock, superseded TypeScript Jest config and unused Sass demo. Await CI on the latest revision before treating the build or new tests as passing.
