@@ -1,64 +1,92 @@
-# zer0 🤖
+# zer0
 
-**zer0** is an AI-powered browser extension that acts as a bridge between your thoughts and actions. Using advanced language models (OpenAI/Azure OpenAI), zer0 can understand natural language instructions and autonomously perform tasks in your browser.
+An experimental AI browser agent that turns natural-language instructions into browser actions, originally built at Cal Hacks.
 
----
+**Status:** v2 revival — development preview on `v2/revival`. Not production-ready. [Draft PR #1](https://github.com/avnishsinha/Zero-/pull/1).
 
-## 🌟 Features
+## What works in the current implementation
 
-- **AI-Powered Automation**: Execute complex browser tasks using natural language commands
-- **Intelligent DOM Interaction**: Automatically clicks, fills forms, and navigates websites
-- **Task History Tracking**: Monitor and review all actions performed by the agent
-- **Voice Input Support**: Control the extension using voice commands
-- **Multi-Model Support**: Compatible with OpenAI and Azure OpenAI services
-- **Privacy-Focused**: All processing happens locally in your browser
+- Structured OpenAI tool calls for clicking and entering text.
+- Explicit approval before each browser action.
+- Task history, cancellation and error reporting.
+- Completion checks using user-supplied page text or manual confirmation.
+- Session-only API keys and filtering of password/hidden inputs.
 
----
+These features have automated coverage, but real Chrome behavior and live API requests still require validation. Voice input and Azure integration are not supported in the current revival workflow.
 
-## 🛠️ Technologies Used
+## Quick start (macOS / Chrome)
 
-- **Frontend**: React 18, TypeScript, Chakra UI
-- **State Management**: Zustand with Immer
-- **AI Integration**: OpenAI API, Azure OpenAI
-- **Build Tools**: Webpack, Babel
-- **Testing**: Jest
-- **Extension Platform**: Chrome Extension Manifest V3
+Requirements: Node.js 22.16.0, pnpm 8.15.9, Git, Chrome, Python 3 for the smoke fixture, and an OpenAI API key with API billing/model access.
 
----
+If using nvm:
 
-## 📂 Repository Structure
-
+```sh
+nvm install 22.16.0
+nvm use 22.16.0
+npm install -g pnpm@8.15.9
 ```
+
+```sh
+git clone -b v2/revival https://github.com/avnishsinha/Zero-.git
+cd Zero-/browser-extension-master
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm run test --runInBand
+pnpm run build
+```
+
+Use the committed pnpm lockfile. Install scripts are temporarily disabled because legacy native Sass dependencies remain.
+
+1. Open `chrome://extensions`.
+2. Enable Developer mode and select **Load unpacked**.
+3. Select `browser-extension-master/build`.
+4. Pin zer0 and open it on a test webpage.
+5. Enter an OpenAI API key in the extension and select GPT-4.1 mini or GPT-4.1.
+
+API usage is billed separately from ChatGPT. Never commit your key.
+
+## Local browser smoke test
+
+From `browser-extension-master`, run:
+
+```sh
+python3 -m http.server 8765 --bind 127.0.0.1
+```
+
+Open http://127.0.0.1:8765/fixtures/browser-smoke.html in Chrome. With that tab active, open zer0.
+
+- Instruction: Fill the display name field with Demo and click Save locally.
+- Expected completion text: `Fixture saved: Demo`.
+
+Approve each intended action and inspect the result. Repeat with a rejected action, Stop during a model request, an incorrect completion marker, and the fake password field. Use only dummy data. See [development and smoke-test notes](browser-extension-master/REVIVAL.md).
+
+## Architecture
+
+React 18, TypeScript, Chakra UI, Zustand/Immer, Manifest V3, Chrome debugger API, native HTTP requests to OpenAI Chat Completions, Webpack/Babel and Jest.
+
+```text
 browser-extension-master/
-├── src/
-│   ├── common/              # Reusable React components
-│   │   ├── App.tsx
-│   │   ├── TaskUI.tsx
-│   │   ├── TaskHistory.tsx
-│   │   └── ModelDropdown.tsx
-│   ├── helpers/             # Core logic and utilities
-│   │   ├── availableActions.ts      # Defines browser actions
-│   │   ├── determineNextAction.ts   # AI decision logic
-│   │   ├── domActions.ts            # DOM manipulation
-│   │   ├── parseResponse.ts         # AI response parsing
-│   │   └── simplifyDom.ts           # DOM simplification
-│   ├── pages/               # Extension pages
-│   │   ├── Background/      # Service worker
-│   │   ├── Content/         # Content script
-│   │   ├── Popup/           # Extension popup
-│   │   ├── Options/         # Settings page
-│   │   └── Panel/           # DevTools panel
-│   ├── state/               # Zustand state stores
-│   │   ├── currentTask.ts
-│   │   ├── settings.ts
-│   │   └── ui.ts
-│   └── manifest.json        # Extension manifest
-├── utils/                   # Build scripts
-├── package.json
-└── webpack.config.js
+  src/common/       Extension UI
+  src/helpers/      Model tools, validation and browser actions
+  src/pages/        Extension pages and content scripts
+  src/state/        Task lifecycle and settings
+  fixtures/         Local browser smoke fixture
+  utils/            Build scripts
+  pnpm-lock.yaml    Reproducible dependency lock
+  REVIVAL.md        Development notes
+.github/workflows/  CI
 ```
 
----
+The agent observes the page, requests a structured action, validates arguments, asks for approval, executes the action and checks completion. Available tools: `click`, `setValue`, `finish`, `fail`.
+
+## Privacy and security
+
+Page observations, instructions and relevant action history are sent to OpenAI; processing is not entirely local. Filtering is incomplete and other page content may contain sensitive data. API keys are held in extension memory for the session. Broad page access and debugger permissions remain. Approval prompts are basic and cannot guarantee target identity. Stop cannot undo actions already dispatched. Text matching is not semantic proof of completion. Prompt injection remains an open risk. Do not use on sensitive or real financial/account workflows.
+
+## Validation and roadmap
+
+[Verified Sprint 4 CI](https://github.com/avnishsinha/Zero-/actions/runs/47182415657) at commit `8350c65`: 31 tests across five suites passed; production build succeeded with three performance warnings. This is a historical CI result, not a claim that subsequent revisions or real browsers have been tested.
+
+Next: real Chrome smoke tests, live model validation, stronger target-aware approvals, dependency cleanup, lint/typechecking, UI redesign and beta readiness.
 
 ## 👨‍💻 Team Members and Contributions
 
@@ -84,178 +112,7 @@ browser-extension-master/
 
 ---
 
-## 🚀 Installation & Setup
+## Contributing
 
-### Prerequisites
-- Node.js (v14 or higher)
-- pnpm (recommended) or npm
-- A Chromium-based browser (Chrome, Edge, Brave, etc.)
-- OpenAI API key or Azure OpenAI credentials
-
-### Installation Steps
-
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/avnishsinha/Zero-.git
-   cd Zero-/browser-extension-master
-   ```
-
-2. **Install dependencies**
-   ```bash
-   pnpm install
-   # or
-   npm install
-   ```
-
-3. **Build the extension**
-   ```bash
-   pnpm build
-   # or
-   npm run build
-   ```
-
-4. **Load the extension in Chrome**
-   - Open Chrome and navigate to `chrome://extensions/`
-   - Enable "Developer mode" (toggle in top-right corner)
-   - Click "Load unpacked"
-   - Select the `build` folder from the project directory
-
-5. **Configure API credentials**
-   - Click the extension icon in your browser toolbar
-   - Go to Options/Settings
-   - Enter your OpenAI API key or Azure OpenAI credentials
-   - Select your preferred model
-
----
-
-## 💡 Usage
-
-1. **Activate the extension**
-   - Use the keyboard shortcut: `Ctrl+Shift+Y` (Windows/Linux) or `Cmd+Shift+Y` (Mac)
-   - Or click the extension icon in your toolbar
-
-2. **Enter a task**
-   - Type a natural language instruction (e.g., "Fill out this form with my information")
-   - Or use voice input to describe the task
-
-3. **Watch zer0 work**
-   - The AI agent will analyze the page
-   - Execute actions step-by-step
-   - Display progress in the task history
-
-4. **Review results**
-   - Check the task history to see all actions performed
-   - Review any errors or completion messages
-
-### Example Tasks
-- "Click the login button"
-- "Fill in the email field with example@email.com"
-- "Navigate to the pricing page"
-- "Search for AI tools on this website"
-
----
-
-## 🧪 Development
-
-### Run in development mode
-```bash
-pnpm start
-# or
-npm start
-```
-
-### Run tests
-```bash
-pnpm test
-# or
-npm test
-```
-
-### Code formatting
-```bash
-pnpm prettier
-# or
-npm run prettier
-```
-
-### Linting
-```bash
-pnpm lint
-# or
-npm run lint
-```
-
----
-
-## 🔧 Available Actions
-
-The AI agent can perform the following actions on web pages:
-
-- **click**: Click on any element
-- **setValue**: Fill input fields with text
-- **finish**: Mark the task as complete
-- **fail**: Indicate inability to complete the task
-
-More actions can be added by extending the `availableActions` array in the codebase.
-
----
-
-## 🌟 Future Enhancements
-
-- [ ] Add more browser actions (hover, scroll, drag-and-drop)
-- [ ] Support for Firefox and Safari
-- [ ] Enhanced error recovery and retry logic
-- [ ] Local model support (Ollama, LM Studio)
-- [ ] Multi-step task planning and execution
-- [ ] Screenshot and vision capabilities
-- [ ] Task templates and saved workflows
-- [ ] Collaborative task sharing
-
----
-
-## ⚠️ Privacy & Security
-
-- **Data Privacy**: All AI processing happens through your API keys; we don't store or access your data
-- **API Keys**: Your API keys are stored locally in the browser's secure storage
-- **Permissions**: The extension requires broad permissions to interact with web pages as requested
-- **Review Actions**: Always review the task history to understand what actions were performed
-
----
-
-## 🤝 Contributing
-
-Contributions are welcome! Please feel free to submit issues or pull requests.
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
-
----
-
-## 📧 Contact
-
-For inquiries or collaboration:
-
-- Email: aks526@nau.edu
-- LinkedIn: https://www.linkedin.com/in/avnishkumarsinha/
-
----
-
-## 📜 License
-
-This project is licensed under the [MIT License](https://choosealicense.com/licenses/mit/).
-
----
-
-## 🙏 Acknowledgments
-
-- OpenAI and Azure OpenAI for providing the AI capabilities
-- The Chrome Extensions community for excellent documentation
-- All contributors and testers who helped improve zer0
-
----
-
-**zer0** - Bridging the gap between your thoughts and browser actions 🚀
+Use a feature branch based on `v2/revival` during the revival. Run the frozen install, tests and build before opening a PR. Keep generated output, credentials and local files out of Git; commit the pnpm lockfile when dependencies change.
 
