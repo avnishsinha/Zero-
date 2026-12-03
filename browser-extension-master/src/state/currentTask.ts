@@ -176,6 +176,9 @@ export const createCurrentTaskSlice: MyStateCreator<CurrentTaskSlice> = (
             break;
           }
           if (wasStopped()) break;
+          const confirmedTarget = await chrome.tabs.get(tabId);
+          if (wasStopped()) break;
+          if (!target.url || confirmedTarget.url !== target.url) throw new Error('Target URL changed or unavailable during approval');
           if (action.parsedAction.name === 'click') {
             await callDOMAction('click', action.parsedAction.args);
           } else if (action.parsedAction.name === 'setValue') {
