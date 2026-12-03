@@ -39,6 +39,10 @@ function traverseDOM(node: Node, pageElements: HTMLElement[]) {
     const style = window.getComputedStyle(element);
 
     const clonedElement = clonedNode as HTMLElement;
+    if (element.tagName === 'INPUT' && /^(password|hidden)$/i.test(element.getAttribute('type') || '')) {
+      clonedElement.removeAttribute('value');
+      clonedElement.setAttribute('type', element.getAttribute('type') || 'hidden');
+    }
 
     pageElements.push(element);
     clonedElement.setAttribute('data-id', (pageElements.length - 1).toString());
@@ -76,6 +80,8 @@ export default function getAnnotatedDOM() {
 // idempotent function to get a unique id for an element
 export function getUniqueElementSelectorId(id: number): string {
   const element = currentElements[id];
+  if (!element || !element.isConnected) throw new Error('Stale element');
+  if (element.tagName === 'INPUT' && /^(password|hidden)$/i.test(element.getAttribute('type') || '')) throw new Error('Sensitive input is blocked');
   // element may already have a unique id
   let uniqueId = element.getAttribute(ZERO_ELEMENT_SELECTOR);
   if (uniqueId) return uniqueId;
