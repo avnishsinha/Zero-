@@ -7,7 +7,7 @@
     "build": "node utils/build.js",
     "start": "node utils/webserver.js",
     "prettier": "prettier --write '**/*.{js,jsx,ts,tsx,json,css,scss,md}'",
-    "test": "jest",
+    "test": "jest --config jest.config.cjs",
     "lint": "eslint src/ --ext .js,.jsx,.ts,.tsx"
   },
   "dependencies": {
@@ -82,5 +82,10 @@
     "webpack": "^5.75.0",
     "webpack-cli": "^4.10.0",
     "webpack-dev-server": "^4.11.1"
+  },
+  "packageManager": "pnpm@8.15.9",
+  "engines": {
+    "node": "22.x",
+    "pnpm": "8.15.9"
   }
 }
