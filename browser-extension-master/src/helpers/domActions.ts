@@ -5,7 +5,9 @@ import { scrollScriptString } from './runtimeFunctionStrings';
 import { sleep } from './utils';
 
 async function sendCommand(method: string, params?: any) {
-  const tabId = useAppState.getState().currentTask.tabId;
+  const task = useAppState.getState().currentTask;
+  if (task.status !== 'running') throw new Error('Task stopped');
+  const tabId = task.tabId;
   return chrome.debugger.sendCommand({ tabId }, method, params);
 }
 
@@ -53,7 +55,7 @@ async function clickAtPosition(
   y: number,
   clickCount = 1
 ): Promise<void> {
-  callRPC('ripple', [x, y]);
+  void callRPC('ripple', [x, y]).catch(() => undefined);
   await sendCommand('Input.dispatchMouseEvent', {
     type: 'mousePressed',
     x,
