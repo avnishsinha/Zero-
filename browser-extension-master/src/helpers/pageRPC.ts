@@ -5,6 +5,7 @@ import { copyToClipboard } from '../pages/Content/copyToClipboard';
 
 import ripple from '../pages/Content/ripple';
 import { sleep } from './utils';
+import { useAppState } from '../state/store';
 
 export const rpcMethods = {
   getAnnotatedDOM,
@@ -24,21 +25,14 @@ export const callRPC = async <T extends MethodName>(
   payload?: Payload<T>,
   maxTries = 1
 ): Promise<MethodRT<T>> => {
-  let queryOptions = { active: true, currentWindow: true };
-  let activeTab = (await chrome.tabs.query(queryOptions))[0];
-
-  // If the active tab is a chrome-extension:// page, then we need to get some random other tab for testing
-  if (activeTab.url?.startsWith('chrome')) {
-    queryOptions = { active: false, currentWindow: true };
-    activeTab = (await chrome.tabs.query(queryOptions))[0];
-  }
-
-  if (!activeTab?.id) throw new Error('No active tab found');
+  const task = useAppState.getState().currentTask;
+  const tabId = task.tabId;
+  if (tabId < 0 || task.status !== 'running') throw new Error('No running task tab');
 
   let err: any;
   for (let i = 0; i < maxTries; i++) {
     try {
-      const response = await chrome.tabs.sendMessage(activeTab.id, {
+      const response = await chrome.tabs.sendMessage(tabId, {
         type,
         payload: payload || [],
       });
