@@ -32,21 +32,23 @@ export type CurrentTaskSlice = {
     | 'performing-action'
     | 'waiting';
   actions: {
-    runTask: (onError: (error: string) => void) => Promise<void>;
+    runTask: (onError: (error: string) => void, approve?: (message: string) => boolean, expectedText?: string) => Promise<void>;
     interrupt: () => void;
   };
 };
 export const createCurrentTaskSlice: MyStateCreator<CurrentTaskSlice> = (
   set,
   get
-) => ({
+) => {
+  let controller: AbortController | undefined;
+  return ({
   tabId: -1,
   instructions: null,
   history: [],
   status: 'idle',
   actionStatus: 'idle',
   actions: {
-    runTask: async (onError) => {
+    runTask: async (onError, approve = () => false, expectedText = '') => {
       const wasStopped = () => get().currentTask.status !== 'running';
       const setActionStatus = (status: CurrentTaskSlice['actionStatus']) => {
         set((state) => {
@@ -66,6 +68,8 @@ export const createCurrentTaskSlice: MyStateCreator<CurrentTaskSlice> = (
         state.currentTask.actionStatus = 'attaching-debugger';
       });
 
+      controller = new AbortController();
+      const signal = controller.signal;
       let attached = false;
       try {
         const activeTab = (
@@ -114,7 +118,8 @@ export const createCurrentTaskSlice: MyStateCreator<CurrentTaskSlice> = (
             ) as ParsedResponseSuccess[],
             currentDom,
             3,
-            onError
+            onError,
+            signal
           );
 
           if (wasStopped()) break;
@@ -143,13 +148,34 @@ export const createCurrentTaskSlice: MyStateCreator<CurrentTaskSlice> = (
             set((state) => { state.currentTask.status = 'error'; });
             break;
           }
-          if (action.parsedAction.name === 'finish' || action.parsedAction.name === 'fail') {
+          if (action.parsedAction.name === 'finish') {
+            const observed = await getSimplifiedDom();
+            if (wasStopped()) break;
+            const verified = !!observed && (expectedText.trim()
+              ? (observed.textContent || '').includes(expectedText.trim())
+              : approve('The model reports completion. Inspect the target page and confirm the task is actually complete.'));
+            if (wasStopped()) break;
+            set(state => { state.currentTask.status = verified ? 'success' : 'error'; });
+            if (!verified) onError('Completion could not be verified');
+            break;
+          }
+          if (action.parsedAction.name === 'fail') {
             set((state) => {
-              state.currentTask.status = action.parsedAction.name === 'finish' ? 'success' : 'error';
+              state.currentTask.status = 'error';
             });
             break;
           }
 
+          const target = await chrome.tabs.get(tabId);
+          if (wasStopped()) break;
+          const description = action.parsedAction.name === 'setValue'
+            ? 'Enter text: ' + action.parsedAction.args.value
+            : 'Click element #' + action.parsedAction.args.elementId;
+          if (!approve('Approve browser action on ' + (target.url || 'unknown URL') + '?\n' + description)) {
+            set(state => { state.currentTask.status = 'interrupted'; });
+            break;
+          }
+          if (wasStopped()) break;
           if (action.parsedAction.name === 'click') {
             await callDOMAction('click', action.parsedAction.args);
           } else if (action.parsedAction.name === 'setValue') {
@@ -189,14 +215,17 @@ export const createCurrentTaskSlice: MyStateCreator<CurrentTaskSlice> = (
           }
           onError('Debugger cleanup failed');
         } finally {
+          controller = undefined;
           set((state) => { state.currentTask.actionStatus = 'idle'; });
         }
       }
     },
     interrupt: () => {
+      controller?.abort();
       set((state) => {
         if (state.currentTask.status === 'running') state.currentTask.status = 'interrupted';
       });
     },
   },
 });
+};
