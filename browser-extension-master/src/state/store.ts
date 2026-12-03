@@ -1,7 +1,7 @@
 import { merge } from 'lodash';
 import { create, StateCreator } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
-import { createJSONStorage, devtools, persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
 import { createCurrentTaskSlice, CurrentTaskSlice } from './currentTask';
 import { createUiSlice, UiSlice } from './ui';
 import { createSettingsSlice, SettingsSlice } from './settings';
@@ -22,7 +22,7 @@ export type MyStateCreator<T> = StateCreator<
 export const useAppState = create<StoreType>()(
   persist(
     immer(
-      devtools((...a) => ({
+      ((...a) => ({
         currentTask: createCurrentTaskSlice(...a),
         ui: createUiSlice(...a),
         settings: createSettingsSlice(...a),
@@ -37,15 +37,25 @@ export const useAppState = create<StoreType>()(
           instructions: state.ui.instructions,
         },
         settings: {
-          openAIKey: state.settings.openAIKey,
           selectedModel: state.settings.selectedModel,
         },
       }),
-      merge: (persistedState, currentState) =>
-        merge(currentState, persistedState),
+      merge: (persistedState, currentState) => {
+        const saved = persistedState as Partial<StoreType> | undefined;
+        return merge(currentState, {
+          ui: { instructions: saved?.ui?.instructions ?? null },
+          settings: { selectedModel: saved?.settings?.selectedModel ?? currentState.settings.selectedModel },
+        });
+      },
+      version: 1,
+      migrate: (persistedState) => {
+        const saved = persistedState as Partial<StoreType>;
+        return {
+          ui: { instructions: saved?.ui?.instructions ?? null },
+          settings: { selectedModel: saved?.settings?.selectedModel ?? 'gpt-3.5-turbo' },
+        };
+      },
     }
   )
 );
 
-// @ts-expect-error used for debugging
-window.getState = useAppState.getState;
