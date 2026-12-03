@@ -29,13 +29,17 @@ export async function determineNextAction(
   previousActions: ParsedResponseSuccess[],
   simplifiedDOM: string,
   maxAttempts = 3,
-  notifyError?: (error: string) => void
+  notifyError?: (error: string) => void,
+  signal?: AbortSignal
 ) {
   const { selectedModel, openAIKey } = useAppState.getState().settings;
   if (!openAIKey) { notifyError?.('No OpenAI key found'); return null; }
   const prompt = formatPrompt(taskInstructions, previousActions, simplifiedDOM);
   for (let i = 0; i < maxAttempts; i++) {
+    signal?.throwIfAborted();
     const controller = new AbortController();
+    const abort = () => controller.abort();
+    signal?.addEventListener('abort', abort, { once: true });
     const timer = setTimeout(() => controller.abort(), 30000);
     try {
       const response = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -68,7 +72,7 @@ export async function determineNextAction(
         total_tokens: data.usage?.total_tokens ?? 0,
       };
       return { prompt, response: JSON.stringify(call ?? null), action, usage };
-    } finally { clearTimeout(timer); }
+    } finally { clearTimeout(timer); signal?.removeEventListener('abort', abort); }
   }
   throw new Error('Model request exhausted retries');
 }
