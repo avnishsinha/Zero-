@@ -1,10 +1,9 @@
-import { CreateCompletionResponseUsage } from 'openai';
+import type { TokenUsage } from '../helpers/determineNextAction';
 import { attachDebugger, detachDebugger } from '../helpers/chromeDebugger';
 import { callDOMAction } from '../helpers/domActions';
 import {
   ParsedResponse,
   ParsedResponseSuccess,
-  parseResponse,
 } from '../helpers/parseResponse';
 import { determineNextAction } from '../helpers/determineNextAction';
 import templatize from '../helpers/shrinkHTML/templatize';
@@ -16,7 +15,7 @@ export type TaskHistoryEntry = {
   prompt: string;
   response: string;
   action: ParsedResponse;
-  usage: CreateCompletionResponseUsage;
+  usage: TokenUsage;
 };
 
 export type CurrentTaskSlice = {
@@ -72,7 +71,7 @@ export const createCurrentTaskSlice: MyStateCreator<CurrentTaskSlice> = (
           await chrome.tabs.query({ active: true, currentWindow: true })
         )[0];
 
-        if (!activeTab.id) throw new Error('No active tab found');
+        if (activeTab?.id == null) throw new Error('No active tab found');
         const tabId = activeTab.id;
         set((state) => {
           state.currentTask.tabId = tabId;
@@ -126,7 +125,7 @@ export const createCurrentTaskSlice: MyStateCreator<CurrentTaskSlice> = (
           if (wasStopped()) break;
 
           setActionStatus('performing-action');
-          const action = parseResponse(query.response);
+          const action = query.action;
 
           set((state) => {
             state.currentTask.history.push({
@@ -188,7 +187,7 @@ export const createCurrentTaskSlice: MyStateCreator<CurrentTaskSlice> = (
     },
     interrupt: () => {
       set((state) => {
-        state.currentTask.status = 'interrupted';
+        if (state.currentTask.status === 'running') state.currentTask.status = 'interrupted';
       });
     },
   },
