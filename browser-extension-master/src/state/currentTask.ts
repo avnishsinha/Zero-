@@ -1,9 +1,5 @@
 import { CreateCompletionResponseUsage } from 'openai';
 import { attachDebugger, detachDebugger } from '../helpers/chromeDebugger';
-import {
-  disableIncompatibleExtensions,
-  reenableExtensions,
-} from '../helpers/disableExtensions';
 import { callDOMAction } from '../helpers/domActions';
 import {
   ParsedResponse,
@@ -61,9 +57,10 @@ export const createCurrentTaskSlice: MyStateCreator<CurrentTaskSlice> = (
 
       const instructions = get().ui.instructions;
 
-      if (!instructions || get().currentTask.status === 'running') return;
+      if (!instructions || get().currentTask.actionStatus !== 'idle' || get().currentTask.status === 'running') return;
 
       set((state) => {
+        state.currentTask.tabId = -1;
         state.currentTask.instructions = instructions;
         state.currentTask.history = [];
         state.currentTask.status = 'running';
@@ -82,7 +79,6 @@ export const createCurrentTaskSlice: MyStateCreator<CurrentTaskSlice> = (
         });
 
         await attachDebugger(tabId);
-        await disableIncompatibleExtensions();
 
         // eslint-disable-next-line no-constant-condition
         while (true) {
@@ -90,6 +86,7 @@ export const createCurrentTaskSlice: MyStateCreator<CurrentTaskSlice> = (
 
           setActionStatus('pulling-dom');
           const pageDOM = await getSimplifiedDom();
+          if (wasStopped()) break;
           if (!pageDOM) {
             set((state) => {
               state.currentTask.status = 'error';
@@ -118,6 +115,7 @@ export const createCurrentTaskSlice: MyStateCreator<CurrentTaskSlice> = (
             onError
           );
 
+          if (wasStopped()) break;
           if (!query) {
             set((state) => {
               state.currentTask.status = 'error';
@@ -140,13 +138,13 @@ export const createCurrentTaskSlice: MyStateCreator<CurrentTaskSlice> = (
           });
           if ('error' in action) {
             onError(action.error);
+            set((state) => { state.currentTask.status = 'error'; });
             break;
           }
-          if (
-            action === null ||
-            action.parsedAction.name === 'finish' ||
-            action.parsedAction.name === 'fail'
-          ) {
+          if (action.parsedAction.name === 'finish' || action.parsedAction.name === 'fail') {
+            set((state) => {
+              state.currentTask.status = action.parsedAction.name === 'finish' ? 'success' : 'error';
+            });
             break;
           }
 
@@ -164,6 +162,8 @@ export const createCurrentTaskSlice: MyStateCreator<CurrentTaskSlice> = (
           // While testing let's automatically stop after 50 actions to avoid
           // infinite loops
           if (get().currentTask.history.length >= 50) {
+            onError('Task exceeded the 50-action limit');
+            set((state) => { state.currentTask.status = 'error'; });
             break;
           }
 
@@ -171,17 +171,19 @@ export const createCurrentTaskSlice: MyStateCreator<CurrentTaskSlice> = (
           // sleep 2 seconds. This is pretty arbitrary; we should figure out a better way to determine when the page has settled.
           await sleep(2000);
         }
-        set((state) => {
-          state.currentTask.status = 'success';
-        });
+
       } catch (e: any) {
-        onError(e.message);
-        set((state) => {
-          state.currentTask.status = 'error';
-        });
+        if (!wasStopped()) {
+          onError(e.message);
+          set((state) => { state.currentTask.status = 'error'; });
+        }
       } finally {
-        await detachDebugger(get().currentTask.tabId);
-        await reenableExtensions();
+        try {
+          const tabId = get().currentTask.tabId;
+          if (tabId >= 0) await detachDebugger(tabId);
+        } finally {
+          set((state) => { state.currentTask.actionStatus = 'idle'; });
+        }
       }
     },
     interrupt: () => {
